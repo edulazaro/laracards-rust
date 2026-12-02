@@ -36,6 +36,20 @@ fn with_a_broken_card() -> Application {
     .create()
 }
 
+fn with_a_missing_photo() -> Application {
+    common::configure(
+        LaracardsServiceProvider::new().source(
+            "post",
+            Cards(vec![
+                post("fine", "Fine"),
+                post("lost", "Lost").background("/does/not/exist.png"),
+            ]),
+        ),
+        |_| {},
+    )
+    .create()
+}
+
 fn only_images() -> Application {
     common::configure(
         LaracardsServiceProvider::new().source(
@@ -190,6 +204,20 @@ async fn a_card_that_fails_does_not_stop_the_others(app: Application) {
 
     assert!(common::out().join("fine.png").is_file());
     assert!(common::out().join("also-fine.png").is_file());
+}
+
+#[laravel::test(app = with_a_missing_photo)]
+async fn a_background_that_does_not_exist_fails_its_card(app: Application) {
+    FakeRenderer::install(&app);
+
+    app.command("cards:generate")
+        .await
+        .assert_failed()
+        .assert_output_contains("[FAIL]  lost - Laracards: the background '/does/not/exist.png' does not exist.")
+        .assert_output_contains("Generated 1, skipped 0, failed 1.");
+
+    assert!(common::out().join("fine.png").is_file());
+    assert!(!common::out().join("lost.png").exists());
 }
 
 #[laravel::test(app = common::plain)]

@@ -23,7 +23,7 @@ Card::make("why-agents-are-more-than-a-model")
         "title": "Por qué un agente de IA es mucho más que llamar a un modelo",
         "author_name": "Edu Lazaro",
     }))
-    .output(public_path("img/blog/why-agents.png"))
+    .output(laravel::config().app.public_path("img/blog/why-agents.png"))
     .generate(false)
     .await?;
 ```
@@ -92,9 +92,9 @@ Card::make("why-agents-are-more-than-a-model")
         "author_name": "Edu Lazaro",
         "date_formatted": "7 de agosto, 2026",
         "brand_label": "ANDORRADEV.COM",
-        "logo_uri": DataUri::from_file(Some(&public_path("img/logo.png"))),
+        "logo_uri": DataUri::from_file(Some(laravel::config().app.public_path("img/logo.png").as_path())),
     }))
-    .output(public_path("img/blog/why-agents.png"))
+    .output(laravel::config().app.public_path("img/blog/why-agents.png"))
     .generate(false)
     .await?;
 ```
@@ -147,7 +147,7 @@ Three drivers, one code path. All of them end as a local file embedded through `
 
 ```rust
 card.background(None::<&str>);                             // template paints its own
-card.background(public_path("img/ai/hero.png"));          // anything already on disk
+card.background(laravel::config().app.public_path("img/ai/hero.png")); // anything already on disk
 card.unsplash("mountain fog");                             // downloaded once, then cached
 ```
 
@@ -161,6 +161,12 @@ card.background(UnsplashBackground::new("mountain fog").orientation("portrait"))
 
 The access key is `backgrounds.unsplash.access_key`, read from `UNSPLASH_ACCESS_KEY`. A card with no
 key gets no background and a warning through `tracing`, instead of an error.
+
+A path that is not a file is an error, not a missing background: the card fails with
+`Laracards: the background '...' does not exist.`, and `cards:generate` prints it as a `[FAIL]` line
+and carries on with the other cards. The path is used as given, so a relative one is relative to the
+directory the process runs in. `laravel::config().app.public_path("img/ai/hero.png")` is the public
+directory of the app, whatever that directory is.
 
 To write your own driver, implement `Background`: `resolve` returns the path of a local image, or `None`,
 and `fingerprint` is what the manifest compares.
@@ -193,8 +199,8 @@ impl CardSource for BlogPostCards {
                         "author_name": post.author,
                         "date_formatted": post.date_formatted(),
                     }))
-                    .background(post.cover.clone().map(|cover| public_path(cover)))
-                    .output(public_path(format!("img/blog/{}.png", post.slug)))
+                    .background(post.cover.clone().map(|cover| laravel::config().app.public_path(cover)))
+                    .output(laravel::config().app.public_path(format!("img/blog/{}.png", post.slug)))
             })
             .collect())
     }
@@ -506,6 +512,10 @@ Swap it before the first card is generated, because the generator is built on fi
   object. A `Background` is a path, a driver or `None` (`null`). `unsplash(query)` has no orientation
   argument: pass `UnsplashBackground::new(query).orientation(..)` to `background`. `generate(force)` has no
   default argument.
+- **A local background that does not exist is an error.** The PHP `LocalBackground` returns `null` for a path
+  that is not a file, and the card is drawn without a background, with no warning. Here `resolve` fails, and
+  the card fails with `Laracards: the background '<path>' does not exist.`. A card with no background at all
+  (`None`) is unchanged, and so is the Unsplash driver, which still skips with a warning when it has no key.
 - **A `CardSource` returns a `Vec` and is `async`**, instead of an iterable, so it can read the database. A
   source has to build every card of the collection before the command runs any.
 - **`vendor:publish --tag=laracards-templates` is `laracards:publish`**, a command of the package, because

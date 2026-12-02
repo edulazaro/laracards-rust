@@ -56,7 +56,7 @@ async fn a_local_background_resolves_to_its_file(_app: Application) -> laravel::
     write_png(&path, 4, 4, [1, 2, 3, 255]);
 
     assert_eq!(LocalBackground::new(&path).resolve().await?, Some(path));
-    assert_eq!(LocalBackground::new("/does/not/exist.png").resolve().await?, None);
+    assert!(LocalBackground::new("/does/not/exist.png").resolve().await.is_err());
     assert_eq!(
         LocalBackground::new("/does/not/exist.png").fingerprint(),
         "local:missing"

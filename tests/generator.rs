@@ -215,15 +215,20 @@ async fn without_a_background_nothing_is_left_behind(app: Application) -> larave
 }
 
 #[laravel::test(app = common::plain)]
-async fn a_missing_background_file_is_no_background(app: Application) -> laravel::Result<()> {
+async fn a_missing_background_file_fails_the_card(app: Application) -> laravel::Result<()> {
     let renderer = FakeRenderer::install(&app);
 
-    post("post", TITLE)
+    let error = post("post", TITLE)
         .background("/does/not/exist.png")
         .generate(false)
-        .await?;
+        .await
+        .expect_err("a background that does not exist must not be skipped");
 
-    assert!(!renderer.last_svg().contains("<image"));
+    assert_eq!(
+        error.to_string(),
+        "Laracards: the background '/does/not/exist.png' does not exist."
+    );
+    assert_eq!(renderer.count(), 0);
 
     Ok(())
 }

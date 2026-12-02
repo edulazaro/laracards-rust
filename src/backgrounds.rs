@@ -9,6 +9,7 @@ use sha1::{Digest, Sha1};
 
 use crate::config::LaracardsConfig;
 use crate::contracts::Background;
+use crate::exceptions::RenderFailed;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -36,7 +37,14 @@ impl LocalBackground {
 #[async_trait]
 impl Background for LocalBackground {
     async fn resolve(&self) -> laravel::Result<Option<PathBuf>> {
-        Ok(self.existing().map(Path::to_path_buf))
+        match self.existing() {
+            Some(path) => Ok(Some(path.to_path_buf())),
+            None => Err(RenderFailed::new(format!(
+                "Laracards: the background '{}' does not exist.",
+                self.path.display()
+            ))
+            .into()),
+        }
     }
 
     fn fingerprint(&self) -> String {
